@@ -71,7 +71,7 @@ def normalize(gdf, fields):
         ValueError: If a field is not found in the GeoDataFrame
     """
     normalized_gdf = gdf.copy()
-    
+    dummy_keys = []
     for field in fields:
         if field not in normalized_gdf.columns:
             raise ValueError(f"Field '{field}' not found in the data")
@@ -90,6 +90,7 @@ def normalize(gdf, fields):
         else:
             # Create dummy variables for categorical fields
             dummies = pd.get_dummies(normalized_gdf[field], prefix=field)
+            dummy_keys.extend(dummies.columns)
             
             # Scale to 0-100 (0 or 100 in this case)
             dummies = dummies * 100
@@ -97,4 +98,4 @@ def normalize(gdf, fields):
             # Add the dummy columns to the GeoDataFrame
             normalized_gdf = pd.concat([normalized_gdf, dummies], axis=1)
     
-    return normalized_gdf
+    return normalized_gdf, dummy_keys

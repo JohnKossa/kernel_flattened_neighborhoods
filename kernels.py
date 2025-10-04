@@ -1,5 +1,8 @@
 import numpy as np
 from kernel_windows import KernelWindow
+import geopandas as gpd
+import shapely.geometry as sg
+from shapely.geometry import box
 
 def generate_kernels(min_lon, max_lon, min_lat, max_lat, num_divisions, offset_right=False, offset_down=False):
     """
@@ -69,3 +72,33 @@ def generate_all_kernel_sets(min_lon, max_lon, min_lat, max_lat, num_divisions):
     }
     
     return kernel_sets
+
+
+
+def create_geodataframe_from_kernels(kernel_windows):
+    """
+    Generate a GeoDataFrame from a list of kernel_window objects.
+
+    Parameters:
+        kernel_windows: List of kernel_window objects (assumed to have geometry data and volatility attribute)
+
+    Returns:
+        A GeoDataFrame containing geometries and volatility values.
+    """
+    geometries = []
+    volatilities = []
+    for kw in kernel_windows:
+        # Extract bounding box coordinates from kernel_window object
+        x_min, x_max, y_min, y_max = kw.x_min, kw.x_max, kw.y_min, kw.y_max
+        geometry = box(x_min, y_min, x_max, y_max)
+        geometries.append(geometry)
+        volatilities.append(kw.volatility)  # Extract volatility from the object
+
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame({
+        'geometry': geometries,
+        'volatility': volatilities
+    })
+
+    return gdf
+

@@ -1,11 +1,8 @@
-import pandas as pd
 import geopandas as gpd
-import numpy as np
 import os
 from tqdm import tqdm
 
-from kernel_windows import KernelWindow
-from kernels import generate_kernels, generate_all_kernel_sets
+from kernels import generate_all_kernel_sets, create_geodataframe_from_kernels
 from volatility import get_intersections, get_volatilities, flatten
 
 def run_algorithm(gdf, studied_attributes, passes=1, drop_percent=10, save_intermediates=False, output_dir=None):
@@ -72,11 +69,18 @@ def run_algorithm(gdf, studied_attributes, passes=1, drop_percent=10, save_inter
     print(f"Using {num_divisions} divisions for kernel generation")
     
     # Generate all kernel sets
+    # Generate all kernel sets
     kernel_sets = generate_all_kernel_sets(min_x, max_x, min_y, max_y, num_divisions)
-    
+
+    # Compute intersections for all kernels in all kernel sets
+    for kernel_set_key, kernels in kernel_sets.items():
+        print(f"Computing intersections for kernel set: {kernel_set_key}")
+        for i in tqdm(range(len(kernels))):
+            kernels[i] = get_intersections(gdf, kernels[i])
+
     # Make a copy of the GeoDataFrame to work with
     result_gdf = gdf.copy()
-    
+
     # Run the algorithm for the specified number of passes
     for pass_num in range(passes):
         print(f"Running pass {pass_num + 1}/{passes}")
@@ -87,11 +91,6 @@ def run_algorithm(gdf, studied_attributes, passes=1, drop_percent=10, save_inter
         kernels = kernel_sets[kernel_set_key]
         
         print(f"Using kernel set: {kernel_set_key}")
-        
-        # Step 1: Decorate kernels with intersections
-        print("Finding intersections...")
-        for i in tqdm(range(len(kernels))):
-            kernels[i] = get_intersections(result_gdf, kernels[i])
         
         # Step 2: Drop kernels with 0 or 1 intersections
         kernels = [k for k in kernels if k.subject_parcels_count > 1]
@@ -120,6 +119,10 @@ def run_algorithm(gdf, studied_attributes, passes=1, drop_percent=10, save_inter
         if save_intermediates:
             output_file = os.path.join(output_dir, f"pass_{pass_num + 1}.parquet")
             result_gdf.to_parquet(output_file)
+            volatility_df = create_geodataframe_from_kernels(kernels)
+            volatility_df.to_parquet(
+                os.path.join(output_dir, f"pass_{pass_num + 1}_volatilities.parquet")
+            )
             print(f"Saved intermediate result to {output_file}")
     
     # Save final result
